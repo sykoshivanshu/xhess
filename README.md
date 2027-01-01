@@ -4,14 +4,14 @@ Minimalist black-and-white chess game with crisp Neo-Staunton SVG pieces, smooth
 
 ## Links
 - **Play online:** https://sykoshivanshu.github.io/xhess/
-- **Download Android APK:** [MonochromeChess.apk (v1.0.0)](https://github.com/sykoshivanshu/xhess/raw/main/MonochromeChess.apk)
+- **Download Android APK:** [xhess.apk (v1.0.0)](https://github.com/sykoshivanshu/xhess/raw/main/xhess.apk)
 
 ## Download & Install via Termux
 ```bash
 termux-setup-storage
-curl -L -o ~/storage/downloads/MonochromeChess.apk \
-  "https://github.com/sykoshivanshu/xhess/raw/main/MonochromeChess.apk"
-termux-open ~/storage/downloads/MonochromeChess.apk
+curl -L -o ~/storage/downloads/xhess.apk \
+  "https://github.com/sykoshivanshu/xhess/raw/main/xhess.apk"
+termux-open ~/storage/downloads/xhess.apk
 ```
 
 ## Features
@@ -29,4 +29,4 @@ cd android
 chmod +x build.sh
 ./build.sh
 ```
-The signed APK will be generated at `android/build/MonochromeChess.apk`.
+The signed APK will be generated at `android/build/xhess.apk`.
