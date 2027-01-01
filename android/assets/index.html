@@ -237,13 +237,24 @@
       .lg\:h-\[224px\] { height: 224px; }
     }
 
-    /* Mobile WebView polish */
+    /* Mobile WebView polish & rock-solid anti-jitter stability */
+    html, body, main, #moves-list {
+      overflow-anchor: none;
+    }
     main {
       padding-left: max(0.75rem, env(safe-area-inset-left));
       padding-right: max(0.75rem, env(safe-area-inset-right));
       padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     }
-    #timer-card-w, #timer-card-b { min-height: 48px; }
+    #timer-card-w, #timer-card-b { min-height: 52px; }
+    #top-player-bar, #bottom-player-bar { min-height: 44px; }
+    #top-captured, #bottom-captured {
+      height: 18px;
+      overflow: hidden;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+    .invisible { visibility: hidden; }
     .mode-pill, .side-pill, .diff-pill { min-height: 36px; }
     button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
     @media (max-width: 520px) {
@@ -252,6 +263,7 @@
         align-items: flex-start;
         gap: 0.35rem;
         padding: 0.6rem 0.75rem;
+        min-height: 60px;
       }
       #timer-val-w, #timer-val-b { font-size: 1.15rem; }
       .coord-rank, .coord-file { font-size: 10px; }
@@ -266,9 +278,11 @@
       background-color: var(--background);
       color: var(--foreground);
       min-height: 100vh;
+      min-height: 100svh;
       margin: 0;
       padding: 0;
       overflow-x: hidden;
+      overscroll-behavior: none;
     }
 
     /* Strictly refined monochrome tokens for the chess board & chrome */
@@ -552,7 +566,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <span id="timer-dot-w" class="hidden w-1.5 h-1.5 rounded-full bg-current thinking-dot" aria-hidden="true"></span>
+          <span id="timer-dot-w" class="invisible w-1.5 h-1.5 rounded-full bg-current thinking-dot" aria-hidden="true"></span>
           <span id="timer-val-w" class="font-mono text-lg sm:text-xl font-bold tabular-nums leading-none">00:00</span>
         </div>
       </div>
@@ -565,7 +579,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <span id="timer-dot-b" class="hidden w-1.5 h-1.5 rounded-full bg-current thinking-dot" aria-hidden="true"></span>
+          <span id="timer-dot-b" class="invisible w-1.5 h-1.5 rounded-full bg-current thinking-dot" aria-hidden="true"></span>
           <span id="timer-val-b" class="font-mono text-lg sm:text-xl font-bold tabular-nums leading-none">00:00</span>
         </div>
       </div>
@@ -3291,26 +3305,27 @@
         const wActive = !gameResult && timerRunning && st.turn === "w";
         const bActive = !gameResult && timerRunning && st.turn === "b";
 
-        elTimerValW.textContent = formatTimer(timers.w);
-        elTimerValB.textContent = formatTimer(timers.b);
+        const wTxt = formatTimer(timers.w);
+        const bTxt = formatTimer(timers.b);
+        if (elTimerValW.textContent !== wTxt) elTimerValW.textContent = wTxt;
+        if (elTimerValB.textContent !== bTxt) elTimerValB.textContent = bTxt;
 
-        if (config.mode === "ai") {
-          elTimerLabelW.textContent = config.playerSide === "w" ? "White · You" : "White · Bot";
-          elTimerLabelB.textContent = config.playerSide === "b" ? "Black · You" : "Black · Bot";
-        } else {
-          elTimerLabelW.textContent = "White";
-          elTimerLabelB.textContent = "Black";
-        }
+        const wLabel = config.mode === "ai" ? (config.playerSide === "w" ? "White · You" : "White · Bot") : "White";
+        const bLabel = config.mode === "ai" ? (config.playerSide === "b" ? "Black · You" : "Black · Bot") : "Black";
+        if (elTimerLabelW.textContent !== wLabel) elTimerLabelW.textContent = wLabel;
+        if (elTimerLabelB.textContent !== bLabel) elTimerLabelB.textContent = bLabel;
 
         const baseCls = "flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-lg border transition-colors duration-200";
-        elTimerCardW.className = `${baseCls} ${
+        const wCls = `${baseCls} ${
           wActive ? "bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm" : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"
         }`;
-        elTimerCardB.className = `${baseCls} ${
+        const bCls = `${baseCls} ${
           bActive ? "bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm" : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"
         }`;
-        elTimerDotW.classList.toggle("hidden", !wActive);
-        elTimerDotB.classList.toggle("hidden", !bActive);
+        if (elTimerCardW.className !== wCls) elTimerCardW.className = wCls;
+        if (elTimerCardB.className !== bCls) elTimerCardB.className = bCls;
+        elTimerDotW.classList.toggle("invisible", !wActive);
+        elTimerDotB.classList.toggle("invisible", !bActive);
       }
 
       function stopTimer() {
@@ -3491,10 +3506,18 @@
         html += `</div>`;
         elMovesList.innerHTML = html;
 
-        // Scroll active ply into view
+        // Scroll ONLY the internal moves container (never scroll the outer page)
         const activeBtn = elMovesList.querySelector(`[data-ply="${viewIndex}"]`);
         if (activeBtn) {
-          activeBtn.scrollIntoView({ block: "nearest" });
+          const listRect = elMovesList.getBoundingClientRect();
+          const btnRect = activeBtn.getBoundingClientRect();
+          if (btnRect.top < listRect.top) {
+            elMovesList.scrollTop -= (listRect.top - btnRect.top) + 4;
+          } else if (btnRect.bottom > listRect.bottom) {
+            elMovesList.scrollTop += (btnRect.bottom - listRect.bottom) + 4;
+          }
+        } else if (viewIndex === 0) {
+          elMovesList.scrollTop = 0;
         } else {
           elMovesList.scrollTop = elMovesList.scrollHeight;
         }
@@ -3958,6 +3981,7 @@
 
       elBoard.addEventListener("pointerup", endDrag);
       elBoard.addEventListener("pointercancel", endDrag);
+      elBoard.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
 
       /* ---------- Controls & Keyboard Shortcuts ---------- */
       document.querySelectorAll(".mode-pill").forEach((btn) => {
