@@ -1712,6 +1712,54 @@
           }
         }
 
+        // Easy mode: true beginner (~300–500 Elo) — fun, readable, makes natural mistakes
+        if (difficulty === 1) {
+          const r = Math.random();
+          const clean = legal.filter((m) => !m.promo || m.promo === "q");
+          const pool = clean.length ? clean : legal;
+
+          // ~35% of the time: pick a completely random legal move (creates real openings & blunders)
+          if (r < 0.35) {
+            return pool[Math.floor(Math.random() * pool.length)];
+          }
+
+          // ~30% of the time, if captures exist: make a casual random capture (keeps games engaging)
+          const captures = pool.filter((m) => m.capture);
+          if (r < 0.65 && captures.length > 0) {
+            return captures[Math.floor(Math.random() * captures.length)];
+          }
+
+          // Otherwise: shallow 1-ply evaluation with wide beginner noise (no tactics, varied play)
+          const cFlagsE = (state.castling.wK ? 1 : 0) | (state.castling.wQ ? 2 : 0) | (state.castling.bK ? 4 : 0) | (state.castling.bQ ? 8 : 0);
+          const ctxE = {
+            board: cloneBoard(state.board),
+            turn: state.turn,
+            cFlags: cFlagsE,
+            ep: state.ep ? { ...state.ep } : null,
+            deadline: performance.now() + 80,
+          };
+          const rootE = aiGenMoves(ctxE, false);
+          const scored = [];
+          const sideE = ctxE.turn;
+          for (let i = 0; i < rootE.length; i++) {
+            const m = rootE[i];
+            const u = aiMakeMove(ctxE, m);
+            if (isInCheck(ctxE.board, sideE)) { aiUnmakeMove(ctxE, m, u); continue; }
+            const val = evaluateBoard(ctxE.board, sideE) + (Math.random() - 0.5) * 650;
+            aiUnmakeMove(ctxE, m, u);
+            scored.push({ m, val });
+          }
+          if (scored.length > 0) {
+            scored.sort((a, b) => b.val - a.val);
+            const span = Math.max(1, Math.min(scored.length, Math.max(3, Math.ceil(scored.length * 0.6))));
+            const pick = scored[Math.floor(Math.random() * span)].m;
+            return pool.find(
+              (l) => l.fromR === pick.fromR && l.fromC === pick.fromC && l.toR === pick.toR && l.toC === pick.toC && (l.promo || null) === (pick.promo || null)
+            ) || pool[0];
+          }
+          return pool[Math.floor(Math.random() * pool.length)];
+        }
+
         const cFlags = (state.castling.wK ? 1 : 0) | (state.castling.wQ ? 2 : 0) | (state.castling.bK ? 4 : 0) | (state.castling.bQ ? 8 : 0);
         const ctx = {
           board: cloneBoard(state.board),
@@ -1721,9 +1769,9 @@
           deadline: performance.now() + (difficulty === 3 ? 280 : 120),
         };
 
-        const depth = difficulty === 1 ? 1 : difficulty === 2 ? 2 : 3;
-        const qMax = difficulty === 1 ? 0 : difficulty === 2 ? 1 : 3;
-        const noise = difficulty === 1 ? 110 : difficulty === 2 ? 18 : 0;
+        const depth = difficulty === 2 ? 2 : 3;
+        const qMax = difficulty === 2 ? 1 : 3;
+        const noise = difficulty === 2 ? 18 : 0;
 
         const rootMoves = aiGenMoves(ctx, false);
         let bestMove = legal[0];
