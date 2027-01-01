@@ -19,7 +19,7 @@ termux-open ~/storage/downloads/xhess.apk
 - **Custom vector Neo-Staunton pieces** sharp on both light and dark squares
 - **Smooth interactions**: unified mouse/touch drag-and-drop and click-to-move, legal dots/capture rings, last-move highlight, check pulse, and synthesized Web Audio sound effects
 - **Complete chess rules**: castling, en passant (with pinned-pawn check), promotion (`Q/R/B/N`), SAN move history scrubbing, undo, hint arrow, flip, checkmate, stalemate, insufficient material, threefold repetition, and 50-move rule
-- **Game modes**: 2 Players (pass-and-play) or vs Bot (`Easy`, `Med`, `Hard`, and `Max · GM+` featuring a 262k-entry transposition table, Zobrist hashing, PVS, null-move pruning, LMR, tapered PeSTO evaluation, opening book, and live eval bar)
+- **Game modes**: 2 Players (pass-and-play) or vs Bot (`Easy` (Level 1), `Med` (Level 2), `Hard` (Level 5), and `Max` (Level 10) featuring a 524k-entry transposition table, reverse futility pruning, Zobrist hashing, PVS, null-move pruning, LMR, tapered PeSTO evaluation, opening book, and live eval bar)
 - **Dual elapsed timers** for White and Black with mobile-responsive stacked layout
 
 ## Build Android APK Locally

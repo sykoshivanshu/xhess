@@ -202,6 +202,7 @@
     .shadow-sm { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
     .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); }
     .opacity-35 { opacity: 0.35; }
+    .opacity-75 { opacity: 0.75; }
     .cursor-grab { cursor: grab; }
     .active\:cursor-grabbing:active { cursor: grabbing; }
 
@@ -720,10 +721,10 @@
           </div>
 
           <div id="difficulty-group" class="grid grid-cols-4 rounded-md border border-[var(--border)] overflow-hidden text-xs">
-            <button data-diff="1" type="button" class="diff-pill mono-btn py-1.5 font-medium text-center">Easy</button>
-            <button data-diff="2" type="button" class="diff-pill mono-btn py-1.5 font-medium text-center border-l border-[var(--border)]">Med</button>
-            <button data-diff="3" type="button" class="diff-pill mono-btn py-1.5 font-medium text-center border-l border-[var(--border)]">Hard</button>
-            <button data-diff="4" type="button" title="Impossible / Grandmaster+ engine (Iterative deepening, TT, PVS, Null-Move, LMR)" class="diff-pill mono-btn py-1.5 font-semibold text-center border-l border-[var(--border)]">Max</button>
+            <button data-diff="1" type="button" title="Easy — Level 1 (Beginner)" class="diff-pill mono-btn py-1.5 font-medium text-center flex flex-col items-center justify-center gap-0.5 leading-none"><span>Easy</span><span class="font-mono text-xs opacity-75">Lv 1</span></button>
+            <button data-diff="2" type="button" title="Medium — Level 2" class="diff-pill mono-btn py-1.5 font-medium text-center border-l border-[var(--border)] flex flex-col items-center justify-center gap-0.5 leading-none"><span>Med</span><span class="font-mono text-xs opacity-75">Lv 2</span></button>
+            <button data-diff="5" type="button" title="Hard — Level 5 (GM+ engine)" class="diff-pill mono-btn py-1.5 font-medium text-center border-l border-[var(--border)] flex flex-col items-center justify-center gap-0.5 leading-none"><span>Hard</span><span class="font-mono text-xs opacity-75">Lv 5</span></button>
+            <button data-diff="10" type="button" title="Max — Level 10 (GM+ Impossible mode)" class="diff-pill mono-btn py-1.5 font-semibold text-center border-l border-[var(--border)] flex flex-col items-center justify-center gap-0.5 leading-none"><span>Max</span><span class="font-mono text-xs opacity-75">Lv 10</span></button>
           </div>
         </div>
 
@@ -1785,7 +1786,7 @@
 
         const depth = difficulty === 2 ? 2 : 3;
         const qMax = difficulty === 2 ? 1 : 3;
-        const noise = difficulty === 2 ? 18 : 0;
+        const noise = difficulty === 2 ? 95 : 0;
 
         const rootMoves = aiGenMoves(ctx, false);
         let bestMove = legal[0];
@@ -2016,8 +2017,8 @@
         const zEpLo = new Uint32Array(9), zEpHi = new Uint32Array(9);
         for (let i = 0; i < 9; i++) { zEpLo[i] = nextRand(); zEpHi[i] = nextRand(); }
 
-        // Transposition Table (262,144 entries)
-        const TT_SIZE = 1 << 18;
+        // Transposition Table (524,288 entries)
+        const TT_SIZE = 1 << 19;
         const TT_MASK = TT_SIZE - 1;
         const ttLo = new Uint32Array(TT_SIZE);
         const ttHi = new Uint32Array(TT_SIZE);
@@ -2615,8 +2616,14 @@
             }
           }
 
-          // Null-move pruning
           const isPv = (beta - alpha) > 1;
+          // Reverse futility pruning (static null-move) for deeper tactical reach
+          if (!chk && !isPv && depth <= 2 && ply > 0 && Math.abs(beta) < MATE - 200) {
+            const evalNow = evaluate();
+            if (evalNow - depth * 115 >= beta) return evalNow;
+          }
+
+          // Null-move pruning
           if (allowNull && !chk && !isPv && depth >= 3 && ply > 0 && hasNonPawnMaterial(side)) {
             const R = depth >= 6 ? 3 : 2;
             const prevEp = epSq, prevHLo = hLo, prevHHi = hHi;
@@ -2843,7 +2850,8 @@
             // Stop early if forced mate found at shallow depth
             if (Math.abs(bestScore) >= MATE - 200) break;
             // Don't start next iteration if over 60% of budget already spent
-            if (Date.now() - (deadline - timeMs) > timeMs * 0.62 && depth >= 4) break;
+            const stopRatio = maxDepth >= 16 ? 0.78 : 0.62;
+            if (Date.now() - (deadline - timeMs) > timeMs * stopRatio && depth >= 4) break;
           }
 
           const finalWhiteScore = side === 0 ? bestScore : -bestScore;
@@ -3364,7 +3372,7 @@
           const base = c === "w" ? "White" : "Black";
           if (config.mode === "ai") {
             if (c === config.playerSide) return `${base} (You)`;
-            const lvl = config.difficulty === 1 ? "Easy" : config.difficulty === 2 ? "Medium" : config.difficulty === 3 ? "Hard" : "Max · GM+";
+            const lvl = config.difficulty === 1 ? "Level 1 (Easy)" : config.difficulty === 2 ? "Level 2 (Med)" : config.difficulty === 5 ? "Level 5 (Hard)" : "Level 10 (Max)";
             return `Bot · ${lvl}`;
           }
           return base;
@@ -3405,7 +3413,7 @@
       }
 
       function renderEngineMeta() {
-        const show = config.mode === "ai" && (config.difficulty === 4 || lastEngineInfo !== null);
+        const show = config.mode === "ai" && (config.difficulty >= 5 || lastEngineInfo !== null);
         elEngineMeta.classList.toggle("hidden", !show);
         if (!show) return;
         if (!lastEngineInfo) {
@@ -3416,7 +3424,7 @@
         }
         if (lastEngineInfo.book) {
           elEngineEvalLabel.textContent = "Theory Book";
-          elEngineDepthLabel.textContent = "GM Opening";
+          elEngineDepthLabel.textContent = `Level ${config.difficulty}`;
           elEngineEvalFill.style.width = "50%";
           return;
         }
@@ -3449,7 +3457,7 @@
           elStatusDot.style.backgroundColor =
             gameResult.winner === "w" ? "#f4f4f2" : gameResult.winner === "b" ? "#151515" : "transparent";
         } else if (aiThinking) {
-          elStatusText.textContent = config.difficulty === 4 ? "GM+ engine searching…" : "Bot is thinking…";
+          elStatusText.textContent = config.difficulty === 10 ? "Level 10 engine searching…" : config.difficulty === 5 ? "Level 5 engine searching…" : "Bot is thinking…";
           elStatusDot.style.backgroundColor = st.turn === "w" ? "#f4f4f2" : "#151515";
         } else {
           const who = st.turn === "w" ? "White" : "Black";
@@ -3666,10 +3674,12 @@
         renderPlayerBars();
         renderStatus();
 
-        if (config.difficulty === 4) {
+        if (config.difficulty >= 5) {
           const startT = performance.now();
           const st = currentState();
-          runGMSearchAsync(st, snapshots, movesUCI, 1800, 14, (prog) => {
+          const timeMs = config.difficulty === 10 ? 3500 : 450;
+          const maxDepth = config.difficulty === 10 ? 18 : 6;
+          runGMSearchAsync(st, snapshots, movesUCI, timeMs, maxDepth, (prog) => {
             if (myGen !== aiSearchGen || gameResult) return;
             lastEngineInfo = { score: prog.score, depth: prog.depth, nodes: prog.nodes, book: false };
             renderEngineMeta();
@@ -3995,7 +4005,7 @@
       document.querySelectorAll(".diff-pill").forEach((btn) => {
         btn.addEventListener("click", () => {
           config.difficulty = Number(btn.dataset.diff);
-          if (config.difficulty !== 4) lastEngineInfo = null;
+          if (config.difficulty < 5) lastEngineInfo = null;
           renderSettingPills();
           renderPlayerBars();
           renderEngineMeta();
